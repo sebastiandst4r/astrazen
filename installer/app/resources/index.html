@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Install AstraZen</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<main>
+  <section id="ask">
+    <h1>Is this a dual-boot?</h1>
+    <p>Do you want to keep Windows on this computer?</p>
+    <button id="no"><b>No — Replace Windows</b><span>Erases the disk you pick. All files on it are deleted.</span></button>
+    <button id="yes"><b>Yes — Keep Windows</b><span>Shrinks Windows and installs AstraZen beside it.</span></button>
+  </section>
+
+  <section id="dual" hidden>
+    <h1>How much space for AstraZen?</h1>
+    <input type="range" id="slider" min="20" max="80" value="40" aria-label="Share for AstraZen">
+    <div class="bar"><div id="win"></div><div id="astra"></div></div>
+    <p id="legend"></p>
+    <label><input type="checkbox" id="backup"> I backed up my files, and Windows was fully shut down (Fast Startup off).</label>
+    <div class="row"><button class="back">Back</button><button id="shrink" disabled>Shrink Windows</button></div>
+  </section>
+
+  <section id="next" hidden>
+    <h1>Windows was shrunk</h1>
+    <p>In the next window, choose <b>Manual partitioning</b>, then:</p>
+    <ol>
+      <li><b id="efi"></b> (ASTRAZEN_EFI): Edit, keep it, mount point <b>/boot</b>, flag <b>boot</b>.</li>
+      <li><b id="root"></b> (ASTRAZEN): Edit, format as <b>btrfs</b>, mount point <b>/</b>.</li>
+    </ol>
+    <p>Do not touch the other partitions.</p>
+    <button id="continue">Open installer</button>
+  </section>
+
+  <p id="status" role="status"></p>
+</main>
+<script src="__neutralino_globals.js"></script>
+<script src="js/neutralino.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

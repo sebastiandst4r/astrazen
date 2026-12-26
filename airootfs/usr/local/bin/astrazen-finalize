@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Runs inside the new system: remove live-USB shortcuts, set up snapshots.
+rm -f /etc/sudoers.d/10-astrazen-live /etc/polkit-1/rules.d/49-astrazen-live.rules \
+      /etc/sddm.conf.d/10-astrazen-live.conf \
+      /etc/systemd/system/etc-pacman.d-gnupg.mount /etc/systemd/system/pacman-init.service \
+      /etc/systemd/system/multi-user.target.wants/pacman-init.service
+rm -rf /usr/share/astrazen/installer /usr/share/astrazen/calamares
+rm -f /usr/local/bin/astrazen-{disk,unlive}
+pacman-key --init && pacman-key --populate archlinux cachyos
+
+if [[ $(findmnt -no FSTYPE /) == btrfs ]]; then
+  snapper --no-dbus -c root create-config / || echo "snapper config failed" >&2
+  for h in sd-btrfs-overlayfs btrfs-overlayfs; do   # lets you boot a snapshot
+    grep -q systemd /etc/mkinitcpio.conf && [[ $h == btrfs-overlayfs ]] && continue
+    if [[ -f /usr/lib/initcpio/install/$h ]]; then
+      echo "HOOKS+=($h)" > /etc/mkinitcpio.conf.d/20-astrazen-snapshots.conf; break
+    fi
+  done
+  systemctl enable limine-snapper-sync.service
+fi
+systemctl enable thermald.service bluetooth.service fstrim.timer
+
+if [[ -f /etc/default/limine ]]; then
+  echo 'TARGET_OS_NAME="AstraZen Linux"' >> /etc/default/limine
+fi
+command -v limine-mkinitcpio >/dev/null && limine-mkinitcpio
+exit 0

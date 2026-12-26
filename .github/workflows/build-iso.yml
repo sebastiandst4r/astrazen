@@ -1,0 +1,50 @@
+name: Build AstraZen ISO
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which ISO
+        type: choice
+        options: [both, standard, compat]
+        default: both
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      targets: ${{ steps.t.outputs.targets }}
+    steps:
+      - id: t
+        run: |
+          case "${{ inputs.target }}" in
+            both) echo 'targets=["standard","compat"]' ;;
+            *)    echo 'targets=["${{ inputs.target }}"]' ;;
+          esac >> "$GITHUB_OUTPUT"
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.targets) }}
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -af
+          df -h /
+      - uses: actions/checkout@v4
+      - name: Build ISO in Arch container
+        run: |
+          docker run --rm --privileged -e ASTRAZEN_CONTAINER=1 -v "$PWD:/repo" -w /repo \
+            archlinux:latest bash ./build-iso.sh ${{ matrix.target }}
+      - name: Publish to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}-${{ matrix.target }}" out/* \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "AstraZen ${{ matrix.target }} (build ${{ github.run_number }})" \
+            --notes "Untested beta. Boot it in a virtual machine first. If the ISO is split into .part files, join them: cat NAME.iso.part* > NAME.iso"

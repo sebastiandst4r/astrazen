@@ -1,0 +1,4 @@
+[[ -o interactive ]] || return
+autoload -Uz compinit && compinit
+PROMPT='[%n@%m %1~]%# '
+[[ -r /usr/share/astrazen/su-guard.sh ]] && . /usr/share/astrazen/su-guard.sh

@@ -1,0 +1,4 @@
+{
+  "logo": { "type": "kitty-direct", "source": "/usr/share/astrazen/logo.png", "width": 28, "height": 14 },
+  "modules": ["title", "separator", "os", "kernel", "uptime", "packages", "wm", "cpu", "gpu", "memory", "disk", "colors"]
+}

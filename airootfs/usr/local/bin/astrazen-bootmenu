@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Runs on the live system with the new root as $1: theme Limine, add Windows.
+root=${1:?}
+conf=$root/boot/limine.conf
+[[ -f $conf ]] || exit 0
+cp "$root/usr/share/astrazen/limine-splash.png" "$root/boot/astrazen-splash.png"
+sed -i -E '/^(term_(palette|palette_bright|background|foreground|background_bright|foreground_bright)|interface_branding|interface_branding_colou?r|wallpaper|# CachyOS|# Author)/d
+           s#^/\+CachyOS#/+AstraZen Linux#' "$conf"
+sed -i '1i interface_branding: AstraZen Linux\ninterface_branding_color: 6\nwallpaper: boot():/astrazen-splash.png\nterm_background: 802e1065\nterm_foreground: ffffff\nterm_foreground_bright: ffffff' "$conf"
+
+grep -qi '^/.*windows' "$conf" && exit 0
+tmp=$(mktemp -d)
+for dev in $(blkid -t TYPE=vfat -o device); do
+  mount -o ro "$dev" "$tmp" 2>/dev/null || continue
+  if [[ -f $tmp/EFI/Microsoft/Boot/bootmgfw.efi ]]; then
+    printf '\n/Windows\n    protocol: efi\n    path: guid(%s):/EFI/Microsoft/Boot/bootmgfw.efi\n' \
+      "$(blkid -s PARTUUID -o value "$dev")" >> "$conf"
+    umount "$tmp"; break
+  fi
+  umount "$tmp"
+done
+rmdir "$tmp"

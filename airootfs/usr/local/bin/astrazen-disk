@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# Root helper for the launcher:  info | shrink <20-80> | calamares erase|manual
+set -euo pipefail
+GiB=1073741824; MiB=1048576
+EFI_GiB=4; ROOT_MIN_GiB=30; HEADROOM=$((10*GiB))
+ESP_TYPE=C12A7328-F81F-11D2-BA4B-00A0C93EC93B
+ROOT_TYPE=4F68BCE3-E8CD-4DB1-96E7-FBCAF984B709
+die() { echo "$*" >&2; exit 1; }
+
+# Sets PART DISK NUM SS START SIZE (sectors) BYTES MIN_WIN MIN_PCT MAX_PCT
+scan() {
+  [[ -d ${EFI_DIR:-/sys/firmware/efi} ]] || die "Dual-boot needs UEFI mode. Turn off Legacy/CSM in your firmware."
+  [[ -z $(blkid -t TYPE=BitLocker -o device) ]] || die "BitLocker is on. In Windows, turn it off, wait for it to finish, then try again."
+  local p best=0 b
+  PART=""
+  for p in $(blkid -t TYPE=ntfs -o device); do
+    b=$(blockdev --getsize64 "$p")
+    (( b > best )) && best=$b PART=$p
+  done
+  [[ -n $PART ]] || die "No Windows (NTFS) partition found."
+  ! findmnt -rn -S "$PART" >/dev/null || die "The Windows partition is mounted. Close file windows showing it and retry."
+  DISK=/dev/$(lsblk -no PKNAME "$PART" | head -1)
+  local table; table=$(sfdisk -J "$DISK")
+  [[ $(jq -r .partitiontable.label <<<"$table") == gpt ]] || die "This disk is not GPT. Use manual install or back up and replace Windows."
+  SS=$(jq -r '.partitiontable.sectorsize // 512' <<<"$table")
+  read -r START SIZE < <(jq -r --arg n "$PART" '.partitiontable.partitions[]|select(.node==$n)|"\(.start) \(.size)"' <<<"$table")
+  NUM=${PART##*[!0-9]}
+  BYTES=$((SIZE*SS))
+  local out used
+  out=$(ntfsresize -i "$PART" 2>&1) || die "Windows can't be resized safely. In Windows: turn off Fast Startup, run 'chkdsk /f', then shut down fully. Details: $(tail -3 <<<"$out")"
+  used=$(sed -n 's/.*You might resize at \([0-9]*\) bytes.*/\1/p' <<<"$out")
+  [[ -n $used ]] || die "Could not read how full Windows is."
+  MIN_WIN=$((used + HEADROOM))
+  MAX_PCT=$(( (BYTES - MIN_WIN) * 100 / BYTES ))
+  MIN_PCT=$(( ((EFI_GiB+ROOT_MIN_GiB)*GiB*100 + BYTES - 1) / BYTES ))
+  (( MAX_PCT > 80 )) && MAX_PCT=80
+  (( MIN_PCT < 20 )) && MIN_PCT=20
+  return 0
+}
+
+case ${1:-} in
+info)
+  scan
+  (( MAX_PCT >= MIN_PCT )) || die "Not enough free space: AstraZen needs about $((EFI_GiB+ROOT_MIN_GiB)) GB, and Windows needs spare room."
+  printf '{"part":"%s","bytes":%d,"minWin":%d,"minPct":%d,"maxPct":%d}\n' "$PART" "$BYTES" "$MIN_WIN" "$MIN_PCT" "$MAX_PCT"
+  ;;
+shrink)
+  pct=${2:-}
+  [[ $pct =~ ^[0-9]+$ ]] || die "Bad percentage."
+  scan
+  (( pct >= MIN_PCT && pct <= MAX_PCT )) || die "That percentage is outside the safe range ($MIN_PCT-$MAX_PCT)."
+  new_bytes=$(( (BYTES - BYTES*pct/100) / MiB * MiB ))
+  (( new_bytes >= MIN_WIN )) || die "Refusing: Windows would be too small."
+  fs_bytes=$((new_bytes - MiB))
+  sfdisk -d "$DISK" > "${BACKUP:-/tmp/partition-table.backup}"
+  ntfsresize --no-action --size "$fs_bytes" "$PART" >&2 || die "Safety check failed. Nothing was changed."
+  echo y | ntfsresize --size "$fs_bytes" "$PART" >&2 || die "Windows resize failed. Partition table is unchanged; run chkdsk in Windows."
+  new_sectors=$((new_bytes / SS)); align=$((MiB / SS))
+  old_end=$((START + SIZE))
+  efi_start=$(( (START + new_sectors + align - 1) / align * align ))
+  efi_size=$((EFI_GiB*GiB / SS))
+  root_start=$((efi_start + efi_size))
+  root_size=$(( (old_end - root_start) / align * align ))
+  echo ", $new_sectors" | sfdisk --no-reread --no-tell-kernel -q -N "$NUM" "$DISK" >&2
+  printf 'start=%s, size=%s, type=%s, name="ASTRAZEN_EFI"\nstart=%s, size=%s, type=%s, name="ASTRAZEN"\n' \
+    "$efi_start" "$efi_size" "$ESP_TYPE" "$root_start" "$root_size" "$ROOT_TYPE" |
+    sfdisk --no-reread --no-tell-kernel -q --append "$DISK" >&2
+  partx -u "$DISK" >&2; udevadm settle
+  table=$(sfdisk -J "$DISK")
+  node() { jq -r --arg n "$1" '.partitiontable.partitions[]|select(.name==$n)|.node' <<<"$table" | tail -1; }
+  mkfs.fat -F32 -n ASTRAEFI "$(node ASTRAZEN_EFI)" >&2
+  wipefs -a "$(node ASTRAZEN)" >&2
+  printf '{"efi":"%s","root":"%s"}\n' "$(node ASTRAZEN_EFI)" "$(node ASTRAZEN)"
+  ;;
+calamares)
+  mode=${2:-}
+  [[ $mode == erase || $mode == manual ]] || die "Mode must be erase or manual."
+  mkdir -p /etc/calamares/branding
+  cp -r /usr/share/astrazen/calamares/. /etc/calamares/
+  sed -i "s/@MODE@/$mode/g" /etc/calamares/modules/partition.conf
+  rm -rf /etc/calamares/branding/astrazen
+  cp -r /usr/share/calamares/branding/cachyos /etc/calamares/branding/astrazen
+  cp /usr/share/astrazen/logo.png /etc/calamares/branding/astrazen/astrazen.png
+  sed -i -E 's/^(componentName:).*/\1 astrazen/
+    s/^( +(productName|shortProductName|shortVersionedName|versionedName|bootloaderEntryName):).*/\1 "AstraZen Linux"/
+    s/^( +(productLogo|productIcon|productWelcome):).*/\1 "astrazen.png"/' /etc/calamares/branding/astrazen/branding.desc
+  exec calamares -d
+  ;;
+*) die "Usage: astrazen-disk info | shrink <pct> | calamares erase|manual" ;;
+esac

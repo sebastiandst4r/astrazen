@@ -1,0 +1,8 @@
+NAME="AstraZen Linux"
+PRETTY_NAME="astrazen (cachyos)"
+ID=astrazen
+ID_LIKE="cachyos arch"
+BUILD_ID=rolling
+ANSI_COLOR="38;2;124;58;237"
+HOME_URL="https://github.com/sebastiandst4r/astrazen"
+LOGO=astrazen

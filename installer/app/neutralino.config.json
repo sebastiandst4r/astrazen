@@ -1,0 +1,15 @@
+{
+  "applicationId": "com.astrazen.installer",
+  "version": "1.0.0",
+  "defaultMode": "window",
+  "port": 0,
+  "documentRoot": "/resources/",
+  "url": "/",
+  "enableServer": true,
+  "enableNativeAPI": true,
+  "tokenSecurity": "one-time",
+  "logging": { "enabled": false, "writeToLogFile": false },
+  "nativeAllowList": ["app.*", "os.execCommand"],
+  "modes": { "window": { "title": "Install AstraZen", "width": 760, "height": 640, "minWidth": 520, "minHeight": 480, "center": true, "exitProcessOnClose": true } },
+  "cli": { "binaryName": "astrazen-installer", "resourcesPath": "/resources/", "clientLibrary": "/resources/js/neutralino.js" }
+}

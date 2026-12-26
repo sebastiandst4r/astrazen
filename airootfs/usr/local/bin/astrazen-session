@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Opens the dual-boot question, on the live USB only.
+[[ -d /run/archiso ]] || exit 0
+rm -rf /tmp/astrazen-installer
+cp -r /usr/share/astrazen/installer /tmp/astrazen-installer
+exec /tmp/astrazen-installer/neutralino --load-dir-res --path=/tmp/astrazen-installer

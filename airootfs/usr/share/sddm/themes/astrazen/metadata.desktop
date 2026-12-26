@@ -1,0 +1,6 @@
+[SddmGreeterTheme]
+Name=AstraZen
+Type=sddm-theme
+MainScript=Main.qml
+Theme-Id=astrazen
+QtVersion=6

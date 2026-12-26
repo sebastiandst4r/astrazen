@@ -1,0 +1,84 @@
+# base and boot
+base
+linux-cachyos
+linux-firmware
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+grub
+efibootmgr
+memtest86+
+memtest86+-efi
+sudo
+nano
+# CachyOS
+cachyos-keyring
+cachyos-mirrorlist
+cachyos-v3-mirrorlist
+cachyos-settings
+cachyos-hooks
+# graphics (AMD + Intel UHD / Iris Xe / Arc)
+mesa
+vulkan-radeon
+vulkan-intel
+intel-media-driver
+libva-intel-driver
+amd-ucode
+intel-ucode
+thermald
+sof-firmware
+# memory
+zram-generator
+# desktop
+hyprland
+xdg-desktop-portal-hyprland
+hyprpolkitagent
+hyprpaper
+waybar
+fuzzel
+mako
+kitty
+thunar
+grim
+slurp
+wl-clipboard
+btop
+fastfetch
+sddm
+qt6-declarative
+qt6-wayland
+zenity
+firefox
+noto-fonts
+noto-fonts-emoji
+ttf-jetbrains-mono-nerd
+pipewire
+pipewire-pulse
+wireplumber
+networkmanager
+network-manager-applet
+bluez
+blueman
+bash-completion
+zsh
+# installer and disks
+cachyos-calamares
+webkit2gtk-4.1
+btrfs-progs
+dosfstools
+e2fsprogs
+ntfs-3g
+parted
+util-linux
+gparted
+jq
+arch-install-scripts
+rsync
+os-prober
+# boot manager and snapshots
+limine
+limine-mkinitcpio-hook
+limine-snapper-sync
+snapper
+snap-pac
+xorg-server

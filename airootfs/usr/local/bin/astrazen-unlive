@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Runs inside the new system, before the initramfs is built.
+rm -f /etc/mkinitcpio.conf.d/archiso.conf
+cat > /etc/mkinitcpio.d/linux-cachyos.preset <<'P'
+ALL_kver="/boot/vmlinuz-linux-cachyos"
+PRESETS=('default' 'fallback')
+default_image="/boot/initramfs-linux-cachyos.img"
+fallback_image="/boot/initramfs-linux-cachyos-fallback.img"
+fallback_options="-S autodetect"
+P
